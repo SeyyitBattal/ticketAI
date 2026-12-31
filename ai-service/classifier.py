@@ -1,3 +1,4 @@
+import time
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 
@@ -31,7 +32,8 @@ Kategori: Teknik
 """
 
 tokenizer = AutoTokenizer.from_pretrained(MODEL)
-model = AutoModelForCausalLM.from_pretrained(MODEL)
+model = AutoModelForCausalLM.from_pretrained(MODEL, dtype=torch.float32)
+model.eval()
 
 
 @torch.no_grad()  # Eğitim yapmıyoruz, bellek tasarrufu sağlar
@@ -50,10 +52,12 @@ def score(prompt: str, category: str) -> float:
 
 
 def classify(text: str) -> dict:
+    start = time.perf_counter()
     prompt = f"{EXAMPLES}Talep: {text}\nKategori:"
     scores = torch.tensor([score(prompt, c) for c in CATEGORIES])
-    probs = torch.softmax(scores, dim=0).tolist()  # Toplamları 1 olur
+    probs = torch.softmax(scores, dim=0).tolist()
     best = probs.index(max(probs))
+    print(f"classify: {time.perf_counter() - start:.1f} sn", flush=True)
     return {
         "category": CATEGORIES[best],
         "scores": {c: round(p, 2) for c, p in zip(CATEGORIES, probs)},
